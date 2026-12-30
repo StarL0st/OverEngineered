@@ -306,12 +306,12 @@ public class GridRenderer {
             Outliner.getInstance()
                     .showLine("grid_a_" + face + "_" + i, start1, end1)
                     .lineWidth(1/128f)
-                    .colored(Color.TRANSPARENT_BLACK);
+                    .colored(Color.BLACK);
 
             Outliner.getInstance()
                     .showLine("grid_b_" + face + "_" + i, start2, end2)
                     .lineWidth(1/128f)
-                    .colored(Color.TRANSPARENT_BLACK);
+                    .colored(Color.BLACK);
         }
     }
 
