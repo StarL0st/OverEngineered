@@ -16,6 +16,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.joml.Random;
@@ -41,6 +42,11 @@ public class ClientEvents {
     }
 
 
+    @SubscribeEvent
+    public static void onRegisterGuiOverlays(RegisterGuiLayersEvent event) {
+        OverengineeredClient.initializeOverlays();
+        OverengineeredClient.OVERLAY_HANDLER.registerOverlaysToMC(event);
+    }
 
     @SubscribeEvent
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {

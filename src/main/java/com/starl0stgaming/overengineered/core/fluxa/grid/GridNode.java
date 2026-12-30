@@ -84,9 +84,10 @@ public class GridNode {
      * @return The created {@code GridNode}
      */
     public static GridNode withNetwork(GridPosition gridPos, GridNetwork network, ServerLevel level, @Nonnull GridNode connectTo) {
+        if(GridCalculator.getDirectionBetween(gridPos, connectTo.getPosition()) == null) return null;
         var node = new GridNode(gridPos.pos(), gridPos.x(), gridPos.y(), gridPos.z());
-        network.addNode(node);
         if(!network.getNodes().containsValue(connectTo)) throw new IllegalArgumentException("Passed connectTo node is not in same network as passed network!");
+        network.addNode(node);
         if(!network.addConnection(node.getIdentifier(), connectTo.getIdentifier())) return null;
         var storage = LevelGridStorage.get(level);
         storage.updateSpatialIndex(gridPos, node);
@@ -103,6 +104,7 @@ public class GridNode {
      * @return The created {@code GridNode}
      */
     public static GridNode withNetwork(GridPosition gridPos, @Nonnull GridNode connectTo, ServerLevel level) {
+        if(GridCalculator.getDirectionBetween(gridPos, connectTo.getPosition()) == null) return null;
         var node = new GridNode(gridPos.pos(), gridPos.x(), gridPos.y(), gridPos.z());
         var storage = LevelGridStorage.get(level);
         var network = storage.getNetwork(connectTo.getParentNetwork());
@@ -122,6 +124,7 @@ public class GridNode {
      * @return The created {@code GridNode}
      */
     public static GridNode withNetwork(GridPosition gridPos, @Nonnull GridPosition connectTo, ServerLevel level) {
+        if(GridCalculator.getDirectionBetween(gridPos, connectTo) == null) return null;
         var node = new GridNode(gridPos.pos(), gridPos.x(), gridPos.y(), gridPos.z());
         var storage = LevelGridStorage.get(level);
         GridNetwork network = null;

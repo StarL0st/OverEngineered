@@ -66,7 +66,7 @@ public class GridNetwork {
     }
 
     public boolean addConnection(UUID id1, UUID id2) {
-        if(!this.nodes.containsKey(id1) && !this.nodes.containsKey(id2)) {
+        if(!this.nodes.containsKey(id1) || !this.nodes.containsKey(id2)) {
             Overengineered.LOGGER.error("[NETWORK] ERROR: Neither nodes are in network! (" + this.getIdentifier().toString() +")");
             return false;
         }

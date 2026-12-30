@@ -104,22 +104,7 @@ public class LevelGridStorage extends SavedData {
                                 .ifPresent(tag -> gridData.put(entry.getKey().toString(), tag));
             }
         }
-        CompoundTag spatialData = new CompoundTag();
-        if(!this.spatialNodeIndex.isEmpty()) {
-            for(Map.Entry<GridPosition, GridNode> entry : this.spatialNodeIndex.entrySet()) {
-                CompoundTag indexData = new CompoundTag();
-                var result1 = GridPosition.GRID_POSITION_CODEC.encodeStart(NbtOps.INSTANCE, entry.getKey());
-                result1
-                        .resultOrPartial(Overengineered.LOGGER::error)
-                                .ifPresent(tag -> indexData.put("gridPos", tag));
-                var result2 = GridNode.GRID_NODE_CODEC.encodeStart(NbtOps.INSTANCE, entry.getValue());
-                result2.resultOrPartial(Overengineered.LOGGER::error)
-                                .ifPresent(tag -> indexData.put("gridNode", tag));
-                spatialData.put(entry.getValue().getIdentifier().toString(), indexData);
-            }
-        }
         compoundTag.put("gridData", gridData);
-        compoundTag.put("spatialData", spatialData);
         return compoundTag;
     }
 
@@ -137,23 +122,13 @@ public class LevelGridStorage extends SavedData {
             }
             gridStorage.setGridNetworks(tempGrid);
         }
-        CompoundTag spatialData = tag.getCompound("spatialData");
-        if(!spatialData.isEmpty()) {
-            HashMap<GridPosition, GridNode> tempIndex = new HashMap<>();
-            for(String stringUUID : spatialData.getAllKeys()) {
-                CompoundTag data = spatialData.getCompound(stringUUID);
-                var result1 = GridPosition.GRID_POSITION_CODEC.parse(NbtOps.INSTANCE, data.getCompound("gridPos"));
-                var result2 = GridNode.GRID_NODE_CODEC.parse(NbtOps.INSTANCE, data.getCompound("gridNode"));
-                tempIndex.put(
-                        result1
-                                .resultOrPartial(Overengineered.LOGGER::error)
-                                .get(),
-                        result2
-                                .resultOrPartial(Overengineered.LOGGER::error)
-                                .get()
-                );
+        for (GridNetwork network : gridStorage.getGridNetworks().values()) {
+            for (GridNode node : network.getNodes().values()) {
+                GridNode previous = gridStorage.spatialNodeIndex.put(node.getPosition(), node);
+                if(previous != null)
+                    Overengineered.LOGGER.warn("[GRID STORAGE] Duplicate node at {}: {} replaced {}",
+                            node.getPosition(), node.getIdentifier(), previous.getIdentifier());
             }
-            gridStorage.setSpatialNodeIndex(tempIndex);
         }
         return gridStorage;
     }
@@ -172,9 +147,5 @@ public class LevelGridStorage extends SavedData {
 
     public HashMap<GridPosition, GridNode> getSpatialNodeIndex() {
         return spatialNodeIndex;
-    }
-
-    private void setSpatialNodeIndex(HashMap<GridPosition, GridNode> spatialNodeIndex) {
-        this.spatialNodeIndex = spatialNodeIndex;
     }
 }
