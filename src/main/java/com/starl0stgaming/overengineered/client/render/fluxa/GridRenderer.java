@@ -371,10 +371,10 @@ public class GridRenderer {
             GridPosition toPos = connection.getSecond();
 
             // Find either endpoint's node to determine the network color.
-            GridNode node = Objects.requireNonNull(renderNodes.entrySet().stream()
-                    .filter(entry -> entry.getValue().getPosition().equals(fromPos))
+            GridNode node = renderNodes.values().stream()
+                    .filter(n -> n.getPosition().equals(fromPos))
                     .findFirst()
-                    .orElse(null)).getValue();
+                    .orElse(null);
 
             if (node == null) {
                 continue;

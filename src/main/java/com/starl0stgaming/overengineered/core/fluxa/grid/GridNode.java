@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.*;
+import java.util.logging.Level;
 
 public class GridNode {
     private UUID identifier;
@@ -124,30 +125,12 @@ public class GridNode {
      * @return The created {@code GridNode}
      */
     public static GridNode withNetwork(GridPosition gridPos, @Nonnull GridPosition connectTo, ServerLevel level) {
-        if(GridCalculator.getDirectionBetween(gridPos, connectTo) == null) return null;
-        var node = new GridNode(gridPos.pos(), gridPos.x(), gridPos.y(), gridPos.z());
         var storage = LevelGridStorage.get(level);
-        GridNetwork network = null;
-        if(storage.getNodeFromPos(connectTo) == null && storage.getNodeFromPos(gridPos) != null) {
-            network = storage.getNetwork(storage.getNodeFromPos(gridPos));
-            network.addNode(node);
-            if(!network.addConnection(node.getIdentifier(), GridNode.withNetwork(connectTo, network.getIdentifier(), level).getIdentifier())) throw new RuntimeException("Failed to connect both nodes");
-        } else if(storage.getNodeFromPos(connectTo) != null) {
-            network = storage.getNetwork(storage.getNodeFromPos(connectTo));
-            network.addNode(node);
-            if(!network.addConnection(node.getIdentifier(), storage.getNodeFromPos(connectTo).getIdentifier())) return null;
-        }
-        storage.updateSpatialIndex(gridPos, node);
-        GridNetworking.updateNearbyPlayers(level, storage, gridPos);
-        return node;
-    }
-
-    private static GridNode withNetwork(GridPosition gridPos, @Nonnull UUID parentNetwork, ServerLevel level) {
-        var node = new GridNode(gridPos.pos(), gridPos.x(), gridPos.y(), gridPos.z());
-        var storage = LevelGridStorage.get(level);
-        storage.getNetwork(parentNetwork).addNode(node);
-        storage.updateSpatialIndex(gridPos, node);
-        return node;
+        var atConnectTo = storage.getNodeFromPos(connectTo);
+        if(atConnectTo != null) return withNetwork(gridPos, atConnectTo, level);
+        var atGridPos = storage.getNodeFromPos(gridPos);
+        if(atGridPos != null) return withNetwork(connectTo, atGridPos, level);
+        return null;
     }
 
     public void addNeighbor(UUID node) {
