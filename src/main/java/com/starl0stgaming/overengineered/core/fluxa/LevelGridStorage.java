@@ -3,6 +3,7 @@ package com.starl0stgaming.overengineered.core.fluxa;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.DataResult;
 import com.starl0stgaming.overengineered.Overengineered;
+import com.starl0stgaming.overengineered.core.fluxa.grid.GridCalculator;
 import com.starl0stgaming.overengineered.core.fluxa.grid.GridNode;
 import com.starl0stgaming.overengineered.core.fluxa.grid.GridPosition;
 import com.starl0stgaming.overengineered.core.fluxa.network.GridNetwork;
@@ -55,6 +56,24 @@ public class LevelGridStorage extends SavedData {
 
         this.setDirty();
         return network;
+    }
+
+    public boolean connect(GridNode a, GridNode b) {
+        if(GridCalculator.getDirectionBetween(a.getPosition(), b.getPosition()) == null) return false;
+        var network = getNetwork(a);
+        var other = getNetwork(b);
+        if(network != other) {
+            if(other.getNodes().size() > network.getNodes().size()) {
+                var swap = network;
+                network = other;
+                other = swap;
+            }
+            network.absorb(other);
+            this.gridNetworks.remove(other.getIdentifier());
+        }
+        if(!network.addConnection(a.getIdentifier(), b.getIdentifier())) return false;
+        this.setDirty();
+        return true;
     }
 
     public void updateSpatialIndex(GridPosition gridPos, GridNode node) {

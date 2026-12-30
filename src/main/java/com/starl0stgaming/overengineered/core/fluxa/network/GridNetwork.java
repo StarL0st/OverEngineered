@@ -4,39 +4,40 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.starl0stgaming.overengineered.Overengineered;
 import com.starl0stgaming.overengineered.core.fluxa.grid.GridCalculator;
+import com.starl0stgaming.overengineered.core.fluxa.grid.GridEdge;
 import com.starl0stgaming.overengineered.core.fluxa.grid.GridNode;
 
-import com.starl0stgaming.overengineered.util.AABBUtil;
-import com.starl0stgaming.overengineered.util.OEUtil;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class GridNetwork {
     private HashMap<UUID, GridNode> nodes;
     public UUID identifier;
 
-    private HashMap<UUIDPair, AABB> connectionAABBs;
+    private HashMap<UUIDPair, GridEdge> edges;
 
     public static final Codec<GridNetwork> GRID_NETWORK_CODEC = RecordCodecBuilder.create(instance ->
         instance.group(
                 Codec.unboundedMap(UUIDUtil.STRING_CODEC, GridNode.GRID_NODE_CODEC).fieldOf("nodes").forGetter(GridNetwork::getNodes),
                 UUIDUtil.CODEC.fieldOf("identifier").forGetter(GridNetwork::getIdentifier),
-                OEUtil.unboundedMapAsList("connection_pair", UUIDPair.CODEC, "aabb", AABBUtil.AABB_CODEC).fieldOf("connectionAABBs").forGetter(GridNetwork::getConnectionAABBs)
+                GridEdge.CODEC.listOf().<Map<UUIDPair, GridEdge>>xmap(
+                        list -> list.stream().collect(Collectors.toMap(e -> UUIDPair.of(e.a(), e.b()), e -> e, (x, y) -> y)),
+                        map -> List.copyOf(map.values())).optionalFieldOf("edges", Map.of()).forGetter(GridNetwork::getEdges)
         ).apply(instance, GridNetwork::new));
 
 
-    private GridNetwork(Map<UUID, GridNode> nodes, UUID identifier, Map<UUIDPair, AABB> connectionAABBs) {
+    private GridNetwork(Map<UUID, GridNode> nodes, UUID identifier, Map<UUIDPair, GridEdge> edges) {
         this.nodes = new HashMap<>(nodes);
         this.identifier = identifier;
-        this.connectionAABBs = new HashMap<>(connectionAABBs);
+        this.edges = new HashMap<>(edges);
     }
 
     public GridNetwork() {
         this.nodes = new HashMap<>();
-        this.connectionAABBs = new HashMap<>();
+        this.edges = new HashMap<>();
 
         this.identifier = UUID.randomUUID();
     }
@@ -49,17 +50,32 @@ public class GridNetwork {
         return nodes;
     }
 
-    public HashMap<UUIDPair, AABB> getConnectionAABBs() {
-        return connectionAABBs;
+    public HashMap<UUIDPair, GridEdge> getEdges() {
+        return edges;
     }
 
     public Set<UUIDPair> connectionPairs() {
-        return new HashSet<>(this.connectionAABBs.keySet());
+        return new HashSet<>(this.edges.keySet());
+    }
+
+    public GridEdge raycast(Vec3 from, Vec3 to) {
+        GridEdge closest = null;
+        double best = Double.MAX_VALUE;
+        for(GridEdge edge : this.edges.values()) {
+            var hit = edge.bounds().clip(from, to);
+            if(hit.isEmpty()) continue;
+            double distance = hit.get().distanceToSqr(from);
+            if(distance < best) {
+                best = distance;
+                closest = edge;
+            }
+        }
+        return closest;
     }
 
     public UUIDPair checkIntercept(Vec3 pos) {
-        return this.connectionAABBs.entrySet().stream()
-                .filter(entry -> entry.getValue().intersects(pos, pos))
+        return this.edges.entrySet().stream()
+                .filter(entry -> entry.getValue().bounds().contains(pos))
                 .map(Map.Entry::getKey)
                 .findFirst()
                 .orElse(null);
@@ -82,15 +98,9 @@ public class GridNetwork {
         node1.addNeighbor(node2.getIdentifier());
         node2.addNeighbor(node1.getIdentifier());
 
-        AABB connectionAABB = new AABB(
-                pos1.x,
-                pos1.y,
-                pos1.z,
-                pos2.x + GridCalculator.GRID_WIDTH,
-                pos2.y + GridCalculator.GRID_WIDTH,
-                pos2.z + GridCalculator.GRID_WIDTH
-        );
-        this.connectionAABBs.put(new UUIDPair(node1.getIdentifier(), node2.getIdentifier()), connectionAABB);
+        this.edges.putIfAbsent(UUIDPair.of(id1, id2), new GridEdge(id1, id2,
+                GridEdge.boundsBetween(node1.getPosition(), node2.getPosition()),
+                GridEdge.DEFAULT_MATERIAL));
         return true;
     }
 
@@ -140,8 +150,9 @@ public class GridNetwork {
         return components;
     }
 
-    private void handleMergingConnection(UUID ourNode, UUID otherNode) {
-
+    public void absorb(GridNetwork other) {
+        other.getNodes().values().forEach(this::addNode);
+        this.edges.putAll(other.getEdges());
     }
 
     public boolean addNode(GridNode node) {
@@ -172,6 +183,10 @@ public class GridNetwork {
                         UUIDUtil.CODEC.fieldOf("first").forGetter(UUIDPair::first),
                         UUIDUtil.CODEC.fieldOf("second").forGetter(UUIDPair::second)
                 ).apply(instance, UUIDPair::new));
+
+        public static UUIDPair of(UUID a, UUID b) {
+            return a.compareTo(b) <= 0 ? new UUIDPair(a, b) : new UUIDPair(b, a);
+        }
     }
 
     @FunctionalInterface

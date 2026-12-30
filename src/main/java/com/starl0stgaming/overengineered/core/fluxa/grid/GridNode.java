@@ -127,8 +127,13 @@ public class GridNode {
     public static GridNode withNetwork(GridPosition gridPos, @Nonnull GridPosition connectTo, ServerLevel level) {
         var storage = LevelGridStorage.get(level);
         var atConnectTo = storage.getNodeFromPos(connectTo);
-        if(atConnectTo != null) return withNetwork(gridPos, atConnectTo, level);
         var atGridPos = storage.getNodeFromPos(gridPos);
+        if(atConnectTo != null && atGridPos != null) {
+            if(!storage.connect(atGridPos, atConnectTo)) return null;
+            GridNetworking.updateNearbyPlayers(level, storage, gridPos);
+            return atGridPos;
+        }
+        if(atConnectTo != null) return withNetwork(gridPos, atConnectTo, level);
         if(atGridPos != null) return withNetwork(connectTo, atGridPos, level);
         return null;
     }
